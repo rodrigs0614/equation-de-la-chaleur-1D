@@ -1,0 +1,62 @@
+import numpy as np
+import matplotlib.pyplot as plt
+
+# données du problème
+xmin = 0.0
+xmax = 1000.0
+tmin = 0.0
+tmax = 12.0*3600.0
+delta_x = 0.5
+K = 4.0
+T_0 = 293.5
+T_1000 = 290.5
+delta_t = 360.0
+
+alpha = (K*delta_t/(delta_x)**2)
+nx = int(((xmax-xmin)/delta_x)+1)
+x = np.linspace(xmin,xmax,nx)
+x1 = np.linspace(xmin,xmax,nx-1)
+
+def T0(x):
+    if x < xmin+delta_x:
+        return T_0
+    else:
+        return T_1000
+
+Tvec = np.vectorize(T0)
+T = Tvec(x)
+
+A = np.full(nx-1, -alpha)
+B = np.full(nx, 1.0+2.0*alpha)
+C = np.full(nx-1, -alpha)
+F = np.empty_like(x1)
+delta = np.empty_like(x1)
+T_next = np.empty_like(T)
+
+def diffusion(T_old, T_next):
+    # TDMA algorithm : https://en.wikipedia.org/wiki/Tridiagonal_matrix_algorithm
+    F[0] = 0
+    delta[0] = T_0
+    T_next[0] = T_0 
+    # Forward loop
+    for j in range(1, nx-1):
+        F[j] = C[j] / (B[j]-A[j]*F[j-1])
+        delta[j] = (T_old[j]-A[j]*delta[j-1]) / (B[j]-A[j]*F[j-1]) 
+    T_next[nx-1] = T_1000
+    # Substitution arrière
+    for j in range(len(F))[::-1]:
+        T_next[j] = delta[j]-F[j]*T_next[j+1]
+
+t = tmin
+while t <= tmax:
+    t = t + delta_t
+    diffusion(T, T_next)   
+    T = T_next
+    plt.plot(x, T, label=f't={t:.1f}')
+plt.xlabel('x')
+plt.ylabel('T')
+plt.legend()
+plt.show()
+
+print('Done')
+
